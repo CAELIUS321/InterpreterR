@@ -1,5 +1,4 @@
 mod tests;
-
 use core::fmt;
 use std::vec;
 
