@@ -15,3 +15,8 @@ fn test_3() {
     let s = Expr::from_string("1+2*3");
     assert_eq!(s.to_string(), "(+ 1 (* 2 3))");
 }
+#[test]
+fn test_4() {
+    let s = Expr::from_string("(1+2)*3");
+    assert_eq!(s.to_string(), "(* (+ 1 2) 3)");
+}

@@ -1,6 +1,10 @@
 mod tests;
 use core::fmt;
-use std::vec;
+use std::{
+    collections::HashMap,
+    io::{self, Write},
+    vec,
+};
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Token {
@@ -42,6 +46,49 @@ impl Expr {
     fn from_string(input: &str) -> Expr {
         let mut lexer = Lexer::new(input);
         parse_expr(&mut lexer, 0.0f32)
+    }
+    fn is_asign(&self) -> Option<(char, &Expr)> {
+        match self {
+            Expr::Atom(_) => return None,
+            Expr::Operation(op, rest) => {
+                if *op == '=' {
+                    let var_name = match rest.first().unwrap() {
+                        Expr::Atom(c) => {
+                            if *c >= 'a' && *c <= 'z' || *c >= 'A' && *c <= 'Z' {
+                                *c
+                            } else {
+                                panic!("Invalid variable name")
+                            }
+                        }
+                        _ => unreachable!(),
+                    };
+                    return Some((var_name, rest.last().unwrap()));
+                }
+                return None;
+            }
+        }
+    }
+    fn eval(&self, variables: &HashMap<char, f32>) -> f32 {
+        match self {
+            Expr::Atom(c) => match c {
+                '0'..='9' => return c.to_digit(10).unwrap() as f32,
+                'a'..='z' | 'A'..='Z' => *variables
+                    .get(c)
+                    .expect(&format!("Undifined variable {}", c)),
+                _ => unreachable!(),
+            },
+            Expr::Operation(op, rest) => {
+                let lhs = rest.first().unwrap().eval(variables);
+                let rhs = rest.last().unwrap().eval(variables);
+                match op {
+                    '+' => lhs + rhs,
+                    '-' => lhs - rhs,
+                    '*' => lhs * rhs,
+                    '/' => lhs / rhs,
+                    op => panic!("Invalid operator {:?}", op),
+                }
+            }
+        }
     }
 }
 impl fmt::Display for Expr {
@@ -87,11 +134,31 @@ fn parse_expr(lexer: &mut Lexer, min_bp: f32) -> Expr {
 }
 fn index_binding_power(op: char) -> (f32, f32) {
     match op {
+        '=' => (0.2, 0.1),
         '+' | '-' => (1.0, 1.1),
         '*' | '/' => (2.0, 2.1),
         _ => panic!("Invalid operator {:?}", op),
     }
 }
 fn main() {
-    println!("Hello, world!");
+    let mut variabels = HashMap::new();
+    loop {
+        print!(">>>");
+        io::stdout().flush().unwrap();
+        let input = {
+            let mut buffer = String::new();
+            std::io::stdin().read_line(&mut buffer).unwrap();
+            buffer
+        };
+        if input.trim() == "exit" {
+            break;
+        }
+        let e = Expr::from_string(&input);
+        if let Some((var_name, lhs)) = e.is_asign() {
+            let val = lhs.eval(&variabels);
+            variabels.insert(var_name, val);
+            continue;
+        }
+        println!("{}", e.eval(&variabels));
+    }
 }
